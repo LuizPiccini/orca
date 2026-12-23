@@ -58,18 +58,23 @@ export abstract class RateLimitServiceInactiveAccounts extends RateLimitServiceP
     if (!this.isProviderUsageEnabled('codex')) {
       return
     }
-    if (!force && Date.now() - this.lastInactiveCodexFetchAt < INACTIVE_FETCH_DEBOUNCE_MS) {
+    const active = this.inactiveCodexFetchInFlight
+    if (
+      !force &&
+      !active &&
+      Date.now() - this.lastInactiveCodexFetchAt < INACTIVE_FETCH_DEBOUNCE_MS
+    ) {
       return
     }
     this.pruneInactiveCodexState()
-    const active = this.inactiveCodexFetchInFlight
     if (active) {
-      if (!force) {
-        return
-      }
       const requestedGeneration = this.inactiveCodexAccountsGeneration
+      // Mobile refresh keeps its retry window open for the current pass, even during cooldown.
       if (active.generation === requestedGeneration) {
         return active.done
+      }
+      if (!force) {
+        return
       }
       // An account switch discards the old pass, so it cannot satisfy a later manual refresh.
       await active.done
